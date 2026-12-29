@@ -821,7 +821,6 @@
       const title = document.getElementById('newLessonTitle').value.trim();
       const makeFeatured = document.getElementById('newLessonFeatured').checked;
       if (!num || num < 1 || num > 21) return;
-
       const custom = loadJSON(STORAGE_KEYS.customLessons, {});
       custom[num] = { title, link: file };
       saveJSON(STORAGE_KEYS.customLessons, custom);
