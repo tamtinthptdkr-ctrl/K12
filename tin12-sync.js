@@ -11,25 +11,6 @@
     endpoint: 'tin12_cloud_endpoint_v1'
   };
 
-  function safeStorageGet(key) {
-    try {
-      if (!global.localStorage) return null;
-      return global.localStorage.getItem(key);
-    } catch {
-      return null;
-    }
-  }
-
-  function safeStorageSet(key, value) {
-    try {
-      if (!global.localStorage) return false;
-      global.localStorage.setItem(key, value);
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
   function safeJsonParse(raw, fallback) {
     if (typeof raw !== 'string' || !raw.trim()) return fallback;
     try {
@@ -198,7 +179,7 @@
 
         const sig = `${entry.studentName}|${entry.className}|${entry.lessonNum}|${entry.progress}|${entry.score}|${bodyText.length}`;
         const now = Date.now();
-        if (global.__tin12LastSig === sig && now - (global.__tin12LastAt || 0) < 5000) {
+        if (global.__tin12LastSig === sig && now - (global.__tin12LastAt || 0) < 1000) {
           return entry;
         }
         global.__tin12LastSig = sig;
