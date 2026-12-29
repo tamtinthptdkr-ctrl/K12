@@ -76,13 +76,13 @@
           <button id="saveCloudEndpointBtn" type="button" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer">
             Lưu URL
           </button>
-          <button id="syncCloudNowBtn" type="button" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
-            Đồng bộ ngay
-          </button>
-          <button id="toggleLiveBtn" type="button" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
-            Live: BẬT (10s)
-          </button>
-        </div>
+      <div class="flex flex-wrap gap-2">
+        <button id="exportCsvBtn" type="button" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold cursor-pointer">
+          Xuất CSV
+        </button>
+        <button id="clearDataBtn" type="button" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-bold cursor-pointer">
+          Xóa dữ liệu
+        </button>
       </div>
     </section>
 
@@ -171,6 +171,18 @@
       <div id="detailSummary" class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs"></div>
       <div id="detailEvents" class="max-h-64 overflow-y-auto rounded-2xl border border-slate-200 divide-y divide-slate-100 text-xs"></div>
     </section>
+
+    <!-- Hộp xác nhận xóa dữ liệu (không dùng confirm) -->
+    <div id="confirmClearModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+      <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+        <h3 class="text-lg font-extrabold text-slate-900">Xác nhận xóa dữ liệu</h3>
+        <p class="text-sm text-slate-600">Toàn bộ bản ghi học tập trong bảng cục bộ sẽ bị xóa (và gửi lệnh xóa tới Google Sheets nếu Web App hỗ trợ).</p>
+        <div class="flex justify-end gap-2 pt-1">
+          <button id="cancelClearBtn" type="button" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer">Hủy</button>
+          <button id="confirmClearBtn" type="button" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer">Xóa ngay</button>
+        </div>
+      </div>
+    </div>
   </main>
 
   <script>
@@ -395,16 +407,22 @@
       const d = (r.details && typeof r.details === 'object') ? r.details : {};
       const drawer = document.getElementById('detailDrawer');
       document.getElementById('detailTitle').textContent = `${r.studentName} (${r.className}) – Bài ${r.lessonNum}`;
+      const tabsText = Array.isArray(d.completedTabs) && d.completedTabs.length ? d.completedTabs.join(', ') : 'Chưa có';
+      const xpVal = typeof d.rubikXp === 'number' ? d.rubikXp : 0;
+      const labRuns = typeof d.labRunCount === 'number' ? d.labRunCount : 0;
+      const exCount = typeof d.exerciseCount === 'number' ? d.exerciseCount : 0;
+      const mins = Math.round(((typeof d.activeSeconds === 'number' ? d.activeSeconds : 0)) / 60);
+
       document.getElementById('detailSummary').innerHTML = [
-        `<div class="rounded-xl bg-slate-50 p-3 border border-slate-200"><b>Thời gian:</b> ${Math.round((d.activeSeconds || 0) / 60)} phút</div>`,
-        `<div class="rounded-xl bg-slate-50 p-3 border border-slate-200"><b>Rubik XP:</b> ${d.rubikXp ?? 0}</div>`,
-        `<div class="rounded-xl bg-slate-50 p-3 border border-slate-200"><b>Lab chạy:</b> ${d.labRunCount ?? 0} lần (${d.exerciseCount ?? 0} đạt)</div>`,
-        `<div class="rounded-xl bg-slate-50 p-3 border border-slate-200"><b>Tab xong:</b> ${(d.completedTabs || []).join(', ') || '—'}</div>`
+        `<div class="rounded-xl bg-slate-50 p-3 border border-slate-200"><b>Tiến độ / Điểm:</b> ${r.progress}% / ${r.score}đ</div>`,
+        `<div class="rounded-xl bg-slate-50 p-3 border border-slate-200"><b>Thời gian:</b> ${mins} phút</div>`,
+        `<div class="rounded-xl bg-slate-50 p-3 border border-slate-200"><b>Rubik XP:</b> ${xpVal}</div>`,
+        `<div class="rounded-xl bg-slate-50 p-3 border border-slate-200"><b>Lab / Tab xong:</b> ${labRuns} lần (${exCount} đạt) • Tab ${tabsText}</div>`
       ].join('');
 
       const evs = Array.isArray(d.events) ? d.events : [];
       document.getElementById('detailEvents').innerHTML = evs.length === 0
-        ? '<div class="p-4 text-slate-400">Chưa có nhật ký sự kiện chi tiết.</div>'
+        ? '<div class="p-4 text-slate-500">Chưa có nhật ký sự kiện chi tiết. Các chỉ số tổng hợp đã hiển thị ở trên.</div>'
         : evs.slice().reverse().map(ev => `
             <div class="px-4 py-2 flex items-center justify-between gap-3">
               <span class="font-mono text-slate-500">${ev.t || ''}</span>
@@ -413,6 +431,7 @@
             </div>
           `).join('');
       drawer.classList.remove('hidden');
+      drawer.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
 
     document.getElementById('logoutGvBtn').addEventListener('click', () => {
@@ -424,19 +443,40 @@
       document.getElementById('detailDrawer').classList.add('hidden');
     });
 
-    document.getElementById('exportCsvBtn').addEventListener('click', () => {
-      const rows = [['Ho va ten', 'Lop', 'Bai', 'Tien do (%)', 'Diem', 'Hoat dong chi tiet', 'Ngay cap nhat']];
-      latestFiltered.forEach(r =>
-        rows.push([r.studentName, r.className, `Bai ${r.lessonNum}`, r.progress, r.score, formatDetails(r.details), r.updatedAt || ''])
-      );
-      const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'thong_ke_tin12.csv';
-      a.click();
-      URL.revokeObjectURL(url);
+    const confirmClearModal = document.getElementById('confirmClearModal');
+    document.getElementById('clearDataBtn').addEventListener('click', () => {
+      confirmClearModal.classList.remove('hidden');
+      confirmClearModal.classList.add('flex');
+    });
+    document.getElementById('cancelClearBtn').addEventListener('click', () => {
+      confirmClearModal.classList.add('hidden');
+      confirmClearModal.classList.remove('flex');
+    });
+    document.getElementById('confirmClearBtn').addEventListener('click', async () => {
+      confirmClearModal.classList.add('hidden');
+      confirmClearModal.classList.remove('flex');
+      saveJSON(KEYS.records, []);
+      latestFiltered = [];
+      document.getElementById('detailDrawer').classList.add('hidden');
+
+      const endpoint = getCloudEndpoint();
+      const statusEl = document.getElementById('cloudSyncStatus');
+      if (endpoint && navigator.onLine !== false) {
+        try {
+          await fetch(endpoint, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'clear' })
+          });
+          if (statusEl) statusEl.textContent = 'Đã xóa dữ liệu cục bộ & gửi lệnh xóa tới Google Sheets';
+        } catch {
+          if (statusEl) statusEl.textContent = 'Đã xóa dữ liệu cục bộ';
+        }
+      } else if (statusEl) {
+        statusEl.textContent = 'Đã xóa dữ liệu cục bộ';
+      }
+      renderDashboard();
     });
 
     window.addEventListener('storage', (e) => {
