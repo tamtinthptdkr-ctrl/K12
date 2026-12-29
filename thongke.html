@@ -171,6 +171,26 @@
       <div id="detailSummary" class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs"></div>
       <div id="detailEvents" class="max-h-64 overflow-y-auto rounded-2xl border border-slate-200 divide-y divide-slate-100 text-xs"></div>
     </section>
+    <section id="detailDrawer" class="hidden bg-white rounded-3xl border border-indigo-200 p-6 space-y-5">
+      <div class="flex items-center justify-between gap-3">
+        <div>
+          <p class="text-xs font-bold uppercase text-indigo-600">Nhật ký hoạt động chi tiết</p>
+          <h3 id="detailTitle" class="text-lg font-extrabold text-slate-900">Học sinh</h3>
+        </div>
+        <button id="closeDetailBtn" type="button" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold cursor-pointer">Đóng</button>
+      </div>
+      <div id="detailSummary" class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs"></div>
+      <div id="detailMissingBox" class="hidden rounded-2xl border border-amber-300 bg-amber-50 p-4 space-y-2 text-xs">
+        <p class="font-extrabold text-amber-800">⚠️ Các phần học sinh còn thiếu / chưa hoàn thành</p>
+        <ul id="detailMissingList" class="list-disc pl-5 space-y-1 text-amber-900"></ul>
+      </div>
+      <div id="detailBreakdown" class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs"></div>
+      <div>
+        <p class="text-xs font-extrabold text-slate-700 mb-2">Dòng thời gian thao tác</p>
+        <div id="detailEvents" class="max-h-72 overflow-y-auto rounded-2xl border border-slate-200 divide-y divide-slate-100 text-xs"></div>
+      </div>
+    </section>
+
 
     <!-- Hộp xác nhận xóa dữ liệu (không dùng confirm) -->
     <div id="confirmClearModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
@@ -415,10 +435,54 @@
 
       document.getElementById('detailSummary').innerHTML = [
         `<div class="rounded-xl bg-slate-50 p-3 border border-slate-200"><b>Tiến độ / Điểm:</b> ${r.progress}% / ${r.score}đ</div>`,
-        `<div class="rounded-xl bg-slate-50 p-3 border border-slate-200"><b>Thời gian:</b> ${mins} phút</div>`,
-        `<div class="rounded-xl bg-slate-50 p-3 border border-slate-200"><b>Rubik XP:</b> ${xpVal}</div>`,
-        `<div class="rounded-xl bg-slate-50 p-3 border border-slate-200"><b>Lab / Tab xong:</b> ${labRuns} lần (${exCount} đạt) • Tab ${tabsText}</div>`
+        `<div class="rounded-xl bg-slate-50 p-3 border border-slate-200"><b>Thời gian học:</b> ${mins} phút</div>`,
+        `<div class="rounded-xl bg-slate-50 p-3 border border-slate-200"><b>Rubik XP:</b> ${xpVal} (${(d.rubikStats && d.rubikStats.correctCount) || 0} đúng / ${(d.rubikStats && d.rubikStats.wrongCount) || 0} sai)</div>`,
+        `<div class="rounded-xl bg-slate-50 p-3 border border-slate-200"><b>Lab / Tab xong:</b> ${labRuns} lần chạy (${exCount}/4 đạt) • Tab ${tabsText}</div>`
       ].join('');
+
+      // Phần còn thiếu / chưa làm
+      const missingBox = document.getElementById('detailMissingBox');
+      const missingList = document.getElementById('detailMissingList');
+      const missingItems = Array.isArray(d.missingItems) ? d.missingItems : [];
+      if (missingItems.length > 0) {
+        missingBox.classList.remove('hidden');
+        missingList.innerHTML = missingItems.map(m => `<li>${m}</li>`).join('');
+      } else {
+        missingBox.classList.add('hidden');
+      }
+
+      // Chi tiết từng hoạt động
+      const warmup = d.warmup || {};
+      const explore = d.explore || {};
+      const byQ = d.rubikAttemptsByQ && typeof d.rubikAttemptsByQ === 'object' ? d.rubikAttemptsByQ : {};
+      const qRows = Object.keys(byQ).sort((a, b) => Number(a) - Number(b)).map(qKey => {
+        const s = byQ[qKey];
+        return `<li class="flex justify-between gap-2"><span>Câu ${Number(qKey) + 1}: <b>${s.lastChoice || '—'}</b></span><span class="font-mono">${s.correct || 0}✓ / ${s.wrong || 0}✗ (${s.attempts || 0} lần)</span></li>`;
+      }).join('');
+
+      const labRes = d.labResults && typeof d.labResults === 'object' ? d.labResults : {};
+      const labRows = [0, 1, 2, 3].map(i => {
+        const lr = labRes[i];
+        if (!lr) return `<li class="text-slate-400">Bài Lab ${i + 1}: Chưa làm</li>`;
+        return `<li class="flex justify-between"><span>Bài Lab ${i + 1}: <b class="${lr.passed ? 'text-emerald-700' : 'text-rose-700'}">${lr.passed ? 'ĐẠT' : 'Chưa đạt'}</b></span><span class="font-mono">${lr.runs || 0} lần chạy</span></li>`;
+      }).join('');
+
+      document.getElementById('detailBreakdown').innerHTML = `
+        <div class="rounded-2xl border border-slate-200 p-4 space-y-1.5 bg-slate-50/70">
+          <p class="font-extrabold text-slate-800">01. Khởi động &amp; 02. Khám phá</p>
+          <p>Mô phỏng CSS: <b>${warmup.toggledCSS ? 'Đã xem (' + (warmup.toggleCount || 1) + ' lần)' : 'Chưa xem'}</b></p>
+          <p>Trắc nghiệm KĐ: <b>${warmup.quizCorrect ? 'Đúng' : 'Chưa đúng'}</b> (${warmup.quizAttempts || 0} lần thử, ${warmup.quizWrongCount || 0} lần sai)</p>
+          <p>Thẻ font-*: <b>${Array.isArray(explore.fontPropsViewed) && explore.fontPropsViewed.length ? explore.fontPropsViewed.join(', ') : 'Chưa xem'}</b></p>
+          <p>Thẻ text-*: <b>${Array.isArray(explore.textPropsViewed) && explore.textPropsViewed.length ? explore.textPropsViewed.join(', ') : 'Chưa xem'}</b></p>
+          <p>Quy tắc ưu tiên: <b>${Array.isArray(explore.cascadeViewed) && explore.cascadeViewed.length ? explore.cascadeViewed.join(', ') : 'Chưa xem'}</b></p>
+        </div>
+        <div class="rounded-2xl border border-slate-200 p-4 space-y-2 bg-slate-50/70">
+          <p class="font-extrabold text-slate-800">03. Rubik 3D &amp; 04. Lab CSS</p>
+          <ul class="space-y-1">${qRows || '<li class="text-slate-400">Chưa trả lời câu hỏi Rubik nào.</li>'}</ul>
+          <hr class="border-slate-200" />
+          <ul class="space-y-1">${labRows}</ul>
+        </div>
+      `;
 
       const evs = Array.isArray(d.events) ? d.events : [];
       document.getElementById('detailEvents').innerHTML = evs.length === 0
