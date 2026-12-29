@@ -1594,6 +1594,19 @@ p  { /* cỡ chữ mặc định, không thụt lề */ }</pre>
     const events = [];
     const labResults = {};
     const rubikHistory = [];
+    const rubikAttemptsByQ = {};
+    const warmupStats = {
+      toggledCSS: false,
+      toggleCount: 0,
+      quizAttempts: 0,
+      quizCorrect: false,
+      quizWrongCount: 0
+    };
+    const exploreStats = {
+      fontPropsViewed: [],
+      textPropsViewed: [],
+      cascadeViewed: []
+    };
 
     function pushEvent(type, detail) {
       events.push({
@@ -1601,7 +1614,38 @@ p  { /* cỡ chữ mặc định, không thụt lề */ }</pre>
         type,
         detail: detail || ''
       });
-      if (events.length > 60) events.shift();
+      if (events.length > 80) events.shift();
+    }
+
+    function computeMissingItems() {
+      const missing = [];
+      if (!warmupStats.toggledCSS) missing.push('Tab 1: Chưa bấm nút "Áp dụng CSS ngay"');
+      if (!warmupStats.quizCorrect) {
+        missing.push(warmupStats.quizAttempts > 0
+          ? `Tab 1: Trả lời trắc nghiệm chưa đúng (đã thử ${warmupStats.quizAttempts} lần)`
+          : 'Tab 1: Chưa trả lời câu hỏi trắc nghiệm Khởi động');
+      }
+      if (exploreStats.fontPropsViewed.length === 0) missing.push('Tab 2 (HĐ1): Chưa xem thuộc tính phông chữ (font-*)');
+      if (exploreStats.textPropsViewed.length === 0) missing.push('Tab 2 (HĐ2): Chưa xem thuộc tính văn bản (text-*, color)');
+      if (exploreStats.cascadeViewed.length === 0) missing.push('Tab 2 (HĐ3): Chưa xem quy tắc kế thừa & ưu tiên CSS');
+
+      const unsolvedQ = [];
+      for (let i = 0; i < 12; i++) {
+        if (!state.rubik.collectedIndices.includes(i)) unsolvedQ.push(i + 1);
+      }
+      if (unsolvedQ.length > 0) {
+        missing.push(`Tab 3 (Rubik): Chưa thu thập ${unsolvedQ.length} câu (${unsolvedQ.join(', ')})`);
+      }
+      if (!state.rubik.messageSolved) missing.push('Tab 3: Chưa sắp xếp đúng thông điệp bí mật 12 từ');
+
+      const unpassedLab = [];
+      for (let i = 0; i < 4; i++) {
+        if (!state.lab.passed.has(i)) unpassedLab.push(i + 1);
+      }
+      if (unpassedLab.length > 0) {
+        missing.push(`Tab 4 (Lab CSS): Chưa đạt ${unpassedLab.length} bài (Bài ${unpassedLab.join(', ')})`);
+      }
+      return missing;
     }
 
     function computePayload() {
@@ -1622,6 +1666,15 @@ p  { /* cỡ chữ mặc định, không thụt lề */ }</pre>
         )
       );
 
+      let totalAttempts = 0;
+      let correctCount = 0;
+      let wrongCount = 0;
+      Object.values(rubikAttemptsByQ).forEach((s) => {
+        totalAttempts += s.attempts || 0;
+        correctCount += s.correct || 0;
+        wrongCount += s.wrong || 0;
+      });
+
       return {
         lessonNum: 14,
         progress,
@@ -1629,11 +1682,19 @@ p  { /* cỡ chữ mặc định, không thụt lề */ }</pre>
         details: {
           completedTabs,
           unlockedTab: state.unlockedTab,
+          warmup: { ...warmupStats },
+          explore: {
+            fontPropsViewed: Array.from(new Set(exploreStats.fontPropsViewed)),
+            textPropsViewed: Array.from(new Set(exploreStats.textPropsViewed)),
+            cascadeViewed: Array.from(new Set(exploreStats.cascadeViewed))
+          },
           rubikXp: state.rubik.xp,
           rubikStreak: state.rubik.streak,
           rubikMoves: state.rubik.moves,
           rubikCollected: Array.from(state.rubik.collectedIndices),
-          rubikHistory: rubikHistory.slice(-20),
+          rubikAttemptsByQ,
+          rubikStats: { totalAttempts, correctCount, wrongCount },
+          rubikHistory: rubikHistory.slice(-25),
           messageSolved: Boolean(state.rubik.messageSolved),
           exerciseCount,
           passedExercises: Array.from(state.lab.passed),
@@ -1642,7 +1703,8 @@ p  { /* cỡ chữ mặc định, không thụt lề */ }</pre>
           labResults,
           quizDone,
           activeSeconds,
-          events: events.slice(-30)
+          missingItems: computeMissingItems(),
+          events: events.slice(-40)
         }
       };
     }
@@ -1653,10 +1715,75 @@ p  { /* cỡ chữ mặc định, không thụt lề */ }</pre>
       }
     }
 
+    const origToggleWarmupMode = toggleWarmupMode;
+    toggleWarmupMode = function () {
+      origToggleWarmupMode();
+      warmupStats.toggledCSS = true;
+      warmupStats.toggleCount += 1;
+      pushEvent('warmup', `Bấm xem mô phỏng CSS (lần ${warmupStats.toggleCount})`);
+      pushNow();
+    };
+
+    const origAnswerWarmup = answerWarmup;
+    answerWarmup = function (btn, isCorrect) {
+      origAnswerWarmup(btn, isCorrect);
+      warmupStats.quizAttempts += 1;
+      if (isCorrect) warmupStats.quizCorrect = true;
+      else warmupStats.quizWrongCount += 1;
+      pushEvent('warmup_quiz', `${isCorrect ? 'ĐÚNG' : 'SAI'} (lần thử ${warmupStats.quizAttempts})`);
+      pushNow();
+    };
+
+    const origShowTextProp = showTextProp;
+    showTextProp = function (type) {
+      origShowTextProp(type);
+      if (!exploreStats.textPropsViewed.includes(type)) exploreStats.textPropsViewed.push(type);
+      pushEvent('explore_text', `Xem thuộc tính văn bản: ${type}`);
+      pushNow();
+    };
+
+    const origShowCascade = showCascade;
+    showCascade = function (type) {
+      origShowCascade(type);
+      if (!exploreStats.cascadeViewed.includes(type)) exploreStats.cascadeViewed.push(type);
+      pushEvent('explore_cascade', `Xem quy tắc CSS: ${type}`);
+      pushNow();
+    };
+
+    // Theo dõi click vào các thẻ font-* trong Tab 2
+    document.addEventListener('click', (e) => {
+      const card = e.target.closest('#font-props-grid .role-card');
+      if (card) {
+        const nameEl = card.querySelector('.role-name');
+        const name = nameEl ? nameEl.textContent.trim() : 'font-prop';
+        if (!exploreStats.fontPropsViewed.includes(name)) exploreStats.fontPropsViewed.push(name);
+        pushEvent('explore_font', `Xem thuộc tính phông: ${name}`);
+        pushNow();
+      }
+    });
+
     const origUpdateProgressUI = updateProgressUI;
     updateProgressUI = function () {
       origUpdateProgressUI();
       pushEvent('progress', `Mở tab ${state.unlockedTab}, xong ${Array.from(state.completedTabs).join(',')}`);
+      pushNow();
+    };
+
+    const origSelectRubikOption = selectRubikOption;
+    selectRubikOption = function (oIdx, btnEl) {
+      const qIdx = state.rubik.currentQIndex;
+      const item = rubikQuestions[qIdx];
+      const isCorrect = oIdx === item.correct;
+      if (!rubikAttemptsByQ[qIdx]) {
+        rubikAttemptsByQ[qIdx] = { attempts: 0, correct: 0, wrong: 0, lastChoice: '' };
+      }
+      rubikAttemptsByQ[qIdx].attempts += 1;
+      rubikAttemptsByQ[qIdx].lastChoice = item.options[oIdx] ? item.options[oIdx].text : String(oIdx);
+      if (isCorrect) rubikAttemptsByQ[qIdx].correct += 1;
+      else rubikAttemptsByQ[qIdx].wrong += 1;
+
+      origSelectRubikOption(oIdx, btnEl);
+      pushEvent('rubik_quiz', `Câu ${qIdx + 1}: chọn "${rubikAttemptsByQ[qIdx].lastChoice}" → ${isCorrect ? 'ĐÚNG' : 'SAI'} (lần ${rubikAttemptsByQ[qIdx].attempts})`);
       pushNow();
     };
 
@@ -1666,11 +1793,14 @@ p  { /* cỡ chữ mặc định, không thụt lề */ }</pre>
       labRunCount += 1;
       origRunAndCheckLab();
       const exIdx = state.lab.currentIdx;
+      const prev = labResults[exIdx] || { passed: false, runs: 0, fails: 0 };
+      const nowPassed = state.lab.passed.has(exIdx);
       labResults[exIdx] = {
-        passed: state.lab.passed.has(exIdx),
-        runs: ((labResults[exIdx] && labResults[exIdx].runs) || 0) + 1
+        passed: nowPassed,
+        runs: prev.runs + 1,
+        fails: prev.fails + (nowPassed ? 0 : 1)
       };
-      pushEvent('lab', `Bài Lab #${exIdx + 1}: ${labResults[exIdx].passed ? 'ĐẠT' : 'Chưa đạt'}`);
+      pushEvent('lab', `Bài Lab #${exIdx + 1}: ${nowPassed ? 'ĐẠT' : 'Chưa đạt'} (lần chạy ${labResults[exIdx].runs})`);
       pushNow();
     };
 
@@ -1691,6 +1821,9 @@ p  { /* cỡ chữ mặc định, không thụt lề */ }</pre>
       origCheckSecretMessage();
       if (state.rubik.messageSolved) {
         pushEvent('message', 'Hoàn thành thông điệp bí mật 12 từ');
+        pushNow();
+      } else {
+        pushEvent('message_wrong', 'Sắp xếp thông điệp bí mật chưa đúng');
         pushNow();
       }
     };
