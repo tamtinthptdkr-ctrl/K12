@@ -205,6 +205,7 @@
                   <th class="px-4 py-2.5">Bài học</th>
                   <th class="px-4 py-2.5">Tiến độ</th>
                   <th class="px-4 py-2.5">Điểm</th>
+                  <th class="px-4 py-2.5">Hoạt động</th>
                 </tr>
               </thead>
               <tbody id="statsTableBody" class="divide-y divide-slate-100 bg-white"></tbody>
@@ -642,6 +643,17 @@
     function renderTeacherPortal() {
       if (!currentSession || currentSession.role !== 'teacher') return;
       const records = loadJSON(STORAGE_KEYS.records, []);
+      const formatDetails = (d) => {
+        if (!d) return '—';
+        if (typeof d === 'string') return d;
+        const parts = [];
+        if (Array.isArray(d.completedTabs)) parts.push(`Tab ${d.completedTabs.length}/4`);
+        if (typeof d.rubikXp === 'number') parts.push(`XP ${d.rubikXp}`);
+        if (typeof d.exerciseCount === 'number') parts.push(`BT ${d.exerciseCount}`);
+        if (d.labUsed) parts.push('Lab');
+        if (d.quizDone) parts.push('Quiz');
+        return parts.length ? parts.join(' • ') : '—';
+      };
       const readyCount = lessons.filter(l => l.ready).length;
       const uniqueStudents = new Set(records.map(r => `${r.studentName}|${r.className}`)).size;
       const avgScore = records.length ? Math.round(records.reduce((s, r) => s + Number(r.score || 0), 0) / records.length) : 0;
@@ -685,7 +697,7 @@
 
       const tbody = document.getElementById('statsTableBody');
       tbody.innerHTML = filtered.length === 0
-        ? '<tr><td colspan="5" class="px-4 py-4 text-center text-slate-400">Không có bản ghi phù hợp.</td></tr>'
+        ? '<tr><td colspan="6" class="px-4 py-4 text-center text-slate-400">Không có bản ghi phù hợp.</td></tr>'
         : filtered.map(r => `
             <tr>
               <td class="px-4 py-2.5 font-semibold text-slate-900">${r.studentName}</td>
@@ -693,6 +705,7 @@
               <td class="px-4 py-2.5">Bài ${r.lessonNum}</td>
               <td class="px-4 py-2.5">${r.progress}%</td>
               <td class="px-4 py-2.5 font-bold text-emerald-700">${r.score}</td>
+              <td class="px-4 py-2.5 text-xs text-slate-600">${formatDetails(r.details)}</td>
             </tr>
           `).join('');
     }
