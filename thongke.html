@@ -44,7 +44,6 @@
     </div>
   </header>
 
-  <!-- Gatekeeper: Only accessible after Teacher login from index.html -->
   <section id="gatekeeperView" class="max-w-md mx-auto px-4 py-16">
     <div class="bg-white rounded-3xl border border-slate-200 shadow-lg p-7 space-y-5 text-center">
       <div class="w-12 h-12 mx-auto rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-2xl font-bold">🔒</div>
@@ -60,9 +59,7 @@
     </div>
   </section>
 
-  <!-- Main Dashboard -->
   <main id="dashboardView" class="hidden max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-    <!-- Cloud Sync Bar -->
     <section class="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 space-y-3">
       <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
         <div>
@@ -86,7 +83,6 @@
       </div>
     </section>
 
-    <!-- KPI Cards -->
     <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
       <div class="bg-white rounded-2xl border border-slate-200 p-5">
         <p class="text-xs font-semibold text-slate-500">Tổng HS đã ghi nhận</p>
@@ -106,7 +102,6 @@
       </div>
     </section>
 
-    <!-- Filters -->
     <section class="bg-white rounded-3xl border border-slate-200 p-5 flex flex-wrap items-center justify-between gap-3">
       <div class="flex flex-wrap gap-2.5">
         <select id="classFilter" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-semibold">
@@ -132,7 +127,6 @@
       </button>
     </section>
 
-    <!-- Bars -->
     <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
       <div class="bg-white rounded-3xl border border-slate-200 p-6 space-y-3">
         <h3 class="text-sm font-extrabold text-slate-900">Điểm trung bình theo lớp</h3>
@@ -144,7 +138,6 @@
       </div>
     </section>
 
-    <!-- Table -->
     <section class="bg-white rounded-3xl border border-slate-200 overflow-hidden">
       <div class="overflow-x-auto">
         <table class="w-full text-left text-xs sm:text-sm">
@@ -155,6 +148,7 @@
               <th class="px-4 py-3">Bài học</th>
               <th class="px-4 py-3">Tiến độ</th>
               <th class="px-4 py-3">Điểm</th>
+              <th class="px-4 py-3">Hoạt động chi tiết</th>
               <th class="px-4 py-3">Cập nhật</th>
             </tr>
           </thead>
@@ -201,6 +195,18 @@
       return Boolean(s && s.role === 'teacher' && s.fromIndex);
     }
 
+    function formatDetails(details) {
+      if (!details) return '—';
+      if (typeof details === 'string') return details;
+      const parts = [];
+      if (Array.isArray(details.completedTabs)) parts.push(`Tab ${details.completedTabs.length}/4`);
+      if (typeof details.rubikXp === 'number') parts.push(`XP ${details.rubikXp}`);
+      if (typeof details.exerciseCount === 'number') parts.push(`BT ${details.exerciseCount}`);
+      if (details.labUsed) parts.push('Lab');
+      if (details.quizDone) parts.push('Quiz');
+      return parts.length ? parts.join(' • ') : '—';
+    }
+
     function normalizeRecords(raw) {
       if (!Array.isArray(raw)) return [];
       const map = new Map();
@@ -213,6 +219,7 @@
             lessonNum: Number(r.lessonNum || 14),
             progress: Math.max(0, Math.min(100, Number(r.progress || 0))),
             score: Math.max(0, Math.min(100, Number(r.score || 0))),
+            details: r.details || null,
             updatedAt: r.updatedAt ? String(r.updatedAt) : ''
           };
           const key = `${item.studentName}|${item.className}|${item.lessonNum}`;
@@ -318,7 +325,7 @@
 
       const tbody = document.getElementById('recordsTableBody');
       tbody.innerHTML = filtered.length === 0
-        ? '<tr><td colspan="6" class="px-4 py-6 text-center text-slate-400">Chưa có dữ liệu học tập thực tế phù hợp.</td></tr>'
+        ? '<tr><td colspan="7" class="px-4 py-6 text-center text-slate-400">Chưa có dữ liệu học tập thực tế phù hợp.</td></tr>'
         : filtered.map(r => `
             <tr>
               <td class="px-4 py-2.5 font-semibold text-slate-900">${r.studentName}</td>
@@ -326,6 +333,7 @@
               <td class="px-4 py-2.5">Bài ${r.lessonNum}</td>
               <td class="px-4 py-2.5">${r.progress}%</td>
               <td class="px-4 py-2.5 font-bold text-emerald-700">${r.score}</td>
+              <td class="px-4 py-2.5 text-xs text-slate-600">${formatDetails(r.details)}</td>
               <td class="px-4 py-2.5 text-slate-500">${r.updatedAt}</td>
             </tr>
           `).join('');
@@ -345,8 +353,10 @@
     });
 
     document.getElementById('exportCsvBtn').addEventListener('click', () => {
-      const rows = [['Ho va ten', 'Lop', 'Bai', 'Tien do (%)', 'Diem', 'Ngay cap nhat']];
-      latestFiltered.forEach(r => rows.push([r.studentName, r.className, `Bai ${r.lessonNum}`, r.progress, r.score, r.updatedAt || '']));
+      const rows = [['Ho va ten', 'Lop', 'Bai', 'Tien do (%)', 'Diem', 'Hoat dong chi tiet', 'Ngay cap nhat']];
+      latestFiltered.forEach(r =>
+        rows.push([r.studentName, r.className, `Bai ${r.lessonNum}`, r.progress, r.score, formatDetails(r.details), r.updatedAt || ''])
+      );
       const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
