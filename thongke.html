@@ -156,6 +156,18 @@
         </table>
       </div>
     </section>
+
+    <section id="detailDrawer" class="hidden bg-white rounded-3xl border border-indigo-200 p-6 space-y-4">
+      <div class="flex items-center justify-between gap-3">
+        <div>
+          <p class="text-xs font-bold uppercase text-indigo-600">Nhật ký hoạt động chi tiết</p>
+          <h3 id="detailTitle" class="text-lg font-extrabold text-slate-900">Học sinh</h3>
+        </div>
+        <button id="closeDetailBtn" type="button" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold cursor-pointer">Đóng</button>
+      </div>
+      <div id="detailSummary" class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs"></div>
+      <div id="detailEvents" class="max-h-64 overflow-y-auto rounded-2xl border border-slate-200 divide-y divide-slate-100 text-xs"></div>
+    </section>
   </main>
 
   <script>
@@ -193,6 +205,14 @@
     function isTeacherAuthenticated() {
       const s = loadJSON(KEYS.session, null);
       return Boolean(s && s.role === 'teacher' && s.fromIndex);
+    }
+
+    function syncGate() {
+      const authed = isTeacherAuthenticated();
+      document.getElementById('gatekeeperView').classList.toggle('hidden', authed);
+      document.getElementById('dashboardView').classList.toggle('hidden', !authed);
+      document.getElementById('logoutGvBtn').classList.toggle('hidden', !authed);
+      if (authed) renderDashboard();
     }
 
     function formatDetails(details) {
@@ -326,30 +346,56 @@
       const tbody = document.getElementById('recordsTableBody');
       tbody.innerHTML = filtered.length === 0
         ? '<tr><td colspan="7" class="px-4 py-6 text-center text-slate-400">Chưa có dữ liệu học tập thực tế phù hợp.</td></tr>'
-        : filtered.map(r => `
+        : filtered.map((r, i) => `
             <tr>
               <td class="px-4 py-2.5 font-semibold text-slate-900">${r.studentName}</td>
               <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 font-bold text-xs">${r.className}</span></td>
               <td class="px-4 py-2.5">Bài ${r.lessonNum}</td>
               <td class="px-4 py-2.5">${r.progress}%</td>
               <td class="px-4 py-2.5 font-bold text-emerald-700">${r.score}</td>
-              <td class="px-4 py-2.5 text-xs text-slate-600">${formatDetails(r.details)}</td>
-              <td class="px-4 py-2.5 text-slate-500">${r.updatedAt}</td>
+              <td class="px-4 py-2.5 text-xs text-slate-600">
+                <button type="button" onclick="openDetail(${i})" class="underline text-indigo-600 hover:text-indigo-800 font-semibold cursor-pointer">
+                  ${formatDetails(r.details)}
+                </button>
+              </td>
+              <td class="px-4 py-2.5 text-slate-500">${r.updatedAt ? r.updatedAt.slice(0, 16).replace('T', ' ') : ''}</td>
             </tr>
           `).join('');
     }
 
-    function syncGate() {
-      const authed = isTeacherAuthenticated();
-      document.getElementById('gatekeeperView').classList.toggle('hidden', authed);
-      document.getElementById('dashboardView').classList.toggle('hidden', !authed);
-      document.getElementById('logoutGvBtn').classList.toggle('hidden', !authed);
-      if (authed) renderDashboard();
+    function openDetail(index) {
+      const r = latestFiltered[index];
+      if (!r) return;
+      const d = (r.details && typeof r.details === 'object') ? r.details : {};
+      const drawer = document.getElementById('detailDrawer');
+      document.getElementById('detailTitle').textContent = `${r.studentName} (${r.className}) – Bài ${r.lessonNum}`;
+      document.getElementById('detailSummary').innerHTML = [
+        `<div class="rounded-xl bg-slate-50 p-3 border border-slate-200"><b>Thời gian:</b> ${Math.round((d.activeSeconds || 0) / 60)} phút</div>`,
+        `<div class="rounded-xl bg-slate-50 p-3 border border-slate-200"><b>Rubik XP:</b> ${d.rubikXp ?? 0}</div>`,
+        `<div class="rounded-xl bg-slate-50 p-3 border border-slate-200"><b>Lab chạy:</b> ${d.labRunCount ?? 0} lần (${d.exerciseCount ?? 0} đạt)</div>`,
+        `<div class="rounded-xl bg-slate-50 p-3 border border-slate-200"><b>Tab xong:</b> ${(d.completedTabs || []).join(', ') || '—'}</div>`
+      ].join('');
+
+      const evs = Array.isArray(d.events) ? d.events : [];
+      document.getElementById('detailEvents').innerHTML = evs.length === 0
+        ? '<div class="p-4 text-slate-400">Chưa có nhật ký sự kiện chi tiết.</div>'
+        : evs.slice().reverse().map(ev => `
+            <div class="px-4 py-2 flex items-center justify-between gap-3">
+              <span class="font-mono text-slate-500">${ev.t || ''}</span>
+              <span class="font-bold text-indigo-700">${ev.type || ''}</span>
+              <span class="text-slate-700 flex-1">${ev.detail || ''}</span>
+            </div>
+          `).join('');
+      drawer.classList.remove('hidden');
     }
 
     document.getElementById('logoutGvBtn').addEventListener('click', () => {
       localStorage.removeItem(KEYS.session);
-      window.location.href = 'index.html';
+      syncGate();
+    });
+
+    document.getElementById('closeDetailBtn').addEventListener('click', () => {
+      document.getElementById('detailDrawer').classList.add('hidden');
     });
 
     document.getElementById('exportCsvBtn').addEventListener('click', () => {
