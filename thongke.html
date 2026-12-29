@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <title>Thống kê học tập – Tin học 12 (KNTT)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Be Vietnam Pro', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-800 antialiased">
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <a href="index.html" class="w-9 h-9 rounded-xl bg-indigo-600 text-white font-extrabold text-sm flex items-center justify-center shrink-0">12</a>
+        <div class="min-w-0">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-indigo-600 truncate">Chỉ dành cho Giáo viên</p>
+          <h1 class="text-sm sm:text-base font-extrabold text-slate-900 truncate">Bảng thống kê học tập lớp 12A1–12A8</h1>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <a href="index.html" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-bold transition">
+          Trang chủ
+        </a>
+        <button id="logoutGvBtn" type="button" class="hidden px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs sm:text-sm font-bold transition cursor-pointer">
+          Đăng xuất
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Gatekeeper: Only accessible after Teacher login from index.html -->
+  <section id="gatekeeperView" class="max-w-md mx-auto px-4 py-16">
+    <div class="bg-white rounded-3xl border border-slate-200 shadow-lg p-7 space-y-5 text-center">
+      <div class="w-12 h-12 mx-auto rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-2xl font-bold">🔒</div>
+      <div class="space-y-1">
+        <h2 class="text-xl font-extrabold text-slate-900">Chỉ dành cho Giáo viên đã đăng nhập</h2>
+        <p class="text-sm text-slate-500">
+          Vui lòng đăng nhập bằng tài khoản <strong>Giáo viên</strong> tại trang chủ <code class="font-mono text-xs bg-slate-100 px-1.5 py-0.5 rounded">index.html</code> để mở trang thống kê.
+        </p>
+      </div>
+      <a href="index.html" class="inline-flex items-center justify-center w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold transition">
+        Về trang đăng nhập (index.html)
+      </a>
+    </div>
+  </section>
+
+  <!-- Main Dashboard -->
+  <main id="dashboardView" class="hidden max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+    <!-- Cloud Sync Bar -->
+    <section class="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 space-y-3">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-extrabold text-slate-900">Cơ sở dữ liệu dùng chung (Google Sheets Web App)</h2>
+          <p id="cloudSyncStatus" class="text-xs text-slate-500">Chế độ cục bộ (chưa nối Google Sheets Web App)</p>
+        </div>
+        <div class="flex flex-col sm:flex-row gap-2 w-full lg:w-auto">
+          <input
+            id="cloudEndpointInput"
+            type="url"
+            placeholder="https://script.google.com/macros/s/.../exec"
+            class="w-full sm:w-96 rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono"
+          />
+          <button id="saveCloudEndpointBtn" type="button" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer">
+            Lưu URL
+          </button>
+          <button id="syncCloudNowBtn" type="button" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
+            Đồng bộ ngay
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- KPI Cards -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white rounded-2xl border border-slate-200 p-5">
+        <p class="text-xs font-semibold text-slate-500">Tổng HS đã ghi nhận</p>
+        <p id="kpiStudents" class="text-2xl font-extrabold text-slate-900 mt-1">0</p>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-5">
+        <p class="text-xs font-semibold text-slate-500">Tổng lượt học</p>
+        <p id="kpiRecords" class="text-2xl font-extrabold text-indigo-700 mt-1">0</p>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-5">
+        <p class="text-xs font-semibold text-slate-500">Điểm TB</p>
+        <p id="kpiAvgScore" class="text-2xl font-extrabold text-emerald-700 mt-1">0</p>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-5">
+        <p class="text-xs font-semibold text-slate-500">Tiến độ TB</p>
+        <p id="kpiAvgProgress" class="text-2xl font-extrabold text-amber-700 mt-1">0%</p>
+      </div>
+    </section>
+
+    <!-- Filters -->
+    <section class="bg-white rounded-3xl border border-slate-200 p-5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap gap-2.5">
+        <select id="classFilter" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-semibold">
+          <option value="all">Tất cả lớp (12A1–12A8)</option>
+          <option value="12A1">12A1</option>
+          <option value="12A2">12A2</option>
+          <option value="12A3">12A3</option>
+          <option value="12A4">12A4</option>
+          <option value="12A5">12A5</option>
+          <option value="12A6">12A6</option>
+          <option value="12A7">12A7</option>
+          <option value="12A8">12A8</option>
+        </select>
+        <select id="lessonFilter" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-semibold">
+          <option value="all">Tất cả các bài</option>
+          <option value="14">Bài 14</option>
+          <option value="15">Bài 15</option>
+        </select>
+        <input id="nameFilter" type="search" placeholder="Tìm tên học sinh..." class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm" />
+      </div>
+      <button id="exportCsvBtn" type="button" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold cursor-pointer">
+        Xuất CSV
+      </button>
+    </section>
+
+    <!-- Bars -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="bg-white rounded-3xl border border-slate-200 p-6 space-y-3">
+        <h3 class="text-sm font-extrabold text-slate-900">Điểm trung bình theo lớp</h3>
+        <div id="classBars" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+      </div>
+      <div class="bg-white rounded-3xl border border-slate-200 p-6 space-y-3">
+        <h3 class="text-sm font-extrabold text-slate-900">Điểm trung bình theo bài</h3>
+        <div id="lessonBars" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+      </div>
+    </section>
+
+    <!-- Table -->
+    <section class="bg-white rounded-3xl border border-slate-200 overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs sm:text-sm">
+          <thead class="bg-slate-100 text-slate-700 font-bold">
+            <tr>
+              <th class="px-4 py-3">Học sinh</th>
+              <th class="px-4 py-3">Lớp</th>
+              <th class="px-4 py-3">Bài học</th>
+              <th class="px-4 py-3">Tiến độ</th>
+              <th class="px-4 py-3">Điểm</th>
+              <th class="px-4 py-3">Cập nhật</th>
+            </tr>
+          </thead>
+          <tbody id="recordsTableBody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const CLASSES = ['12A1', '12A2', '12A3', '12A4', '12A5', '12A6', '12A7', '12A8'];
+    const KEYS = {
+      session: 'tin12_session_v1',
+      records: 'tin12_records_v1',
+      cloudEndpoint: 'tin12_cloud_endpoint_v1'
+    };
+
+    function loadJSON(k, fb) {
+      try {
+        return JSON.parse(localStorage.getItem(k) || 'null') ?? fb;
+      } catch {
+        return fb;
+      }
+    }
+
+    function saveJSON(k, v) {
+      try {
+        localStorage.setItem(k, JSON.stringify(v));
+      } catch {}
+    }
+
+    function getCloudEndpoint() {
+      return (localStorage.getItem(KEYS.cloudEndpoint) || '').trim();
+    }
+
+    function setCloudEndpoint(url) {
+      const clean = (url || '').trim();
+      if (clean) localStorage.setItem(KEYS.cloudEndpoint, clean);
+      else localStorage.removeItem(KEYS.cloudEndpoint);
+    }
+
+    function isTeacherAuthenticated() {
+      const s = loadJSON(KEYS.session, null);
+      return Boolean(s && s.role === 'teacher' && s.fromIndex);
+    }
+
+    function normalizeRecords(raw) {
+      if (!Array.isArray(raw)) return [];
+      const map = new Map();
+      raw
+        .filter(r => r && r.studentName && r.className)
+        .forEach(r => {
+          const item = {
+            studentName: String(r.studentName).trim(),
+            className: String(r.className).trim(),
+            lessonNum: Number(r.lessonNum || 14),
+            progress: Math.max(0, Math.min(100, Number(r.progress || 0))),
+            score: Math.max(0, Math.min(100, Number(r.score || 0))),
+            updatedAt: r.updatedAt ? String(r.updatedAt) : ''
+          };
+          const key = `${item.studentName}|${item.className}|${item.lessonNum}`;
+          const prev = map.get(key);
+          if (!prev || String(item.updatedAt) >= String(prev.updatedAt)) {
+            map.set(key, item);
+          }
+        });
+      return Array.from(map.values());
+    }
+
+    async function fetchRealRecords() {
+      const localRecords = normalizeRecords(loadJSON(KEYS.records, []));
+      const endpoint = getCloudEndpoint();
+      const statusEl = document.getElementById('cloudSyncStatus');
+      if (!endpoint) {
+        if (statusEl) statusEl.textContent = 'Chế độ cục bộ (chưa nối Google Sheets Web App)';
+        return localRecords;
+      }
+
+      if (statusEl) statusEl.textContent = 'Đang đồng bộ từ Google Sheets...';
+      try {
+        const res = await fetch(`${endpoint}?action=list&_t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        const remoteRecords = normalizeRecords(data && (data.records || data));
+        const merged = normalizeRecords([...localRecords, ...remoteRecords]);
+        saveJSON(KEYS.records, merged);
+        if (statusEl) statusEl.textContent = `Đã đồng bộ ${remoteRecords.length} bản ghi từ Google Sheets`;
+        return merged;
+      } catch {
+        if (statusEl) statusEl.textContent = 'Không kết nối được Web App — đang dùng bản lưu cục bộ';
+        return localRecords;
+      }
+    }
+
+    let latestFiltered = [];
+
+    async function renderDashboard() {
+      const records = await fetchRealRecords();
+      const cls = document.getElementById('classFilter').value;
+      const les = document.getElementById('lessonFilter').value;
+      const name = document.getElementById('nameFilter').value.trim().toLowerCase();
+
+      const filtered = records.filter(r =>
+        (cls === 'all' || r.className === cls) &&
+        (les === 'all' || String(r.lessonNum) === les) &&
+        (!name || r.studentName.toLowerCase().includes(name))
+      );
+      latestFiltered = filtered;
+
+      const uniqueStudents = new Set(records.map(r => `${r.studentName}|${r.className}`)).size;
+      const avgScore = records.length ? Math.round(records.reduce((s, r) => s + r.score, 0) / records.length) : 0;
+      const avgProgress = records.length ? Math.round(records.reduce((s, r) => s + r.progress, 0) / records.length) : 0;
+
+      document.getElementById('kpiStudents').textContent = String(uniqueStudents);
+      document.getElementById('kpiRecords').textContent = String(records.length);
+      document.getElementById('kpiAvgScore').textContent = String(avgScore);
+      document.getElementById('kpiAvgProgress').textContent = `${avgProgress}%`;
+
+      const byClass = {};
+      CLASSES.forEach(c => { byClass[c] = []; });
+      records.forEach(r => { if (byClass[r.className]) byClass[r.className].push(r.score); });
+      document.getElementById('classBars').innerHTML = CLASSES.map(c => {
+        const arr = byClass[c];
+        const avg = arr.length ? Math.round(arr.reduce((a, b) => a + b, 0) / arr.length) : 0;
+        return `
+          <div class="rounded-xl border border-slate-200 p-3 bg-slate-50">
+            <div class="flex justify-between text-xs font-bold text-slate-700 mb-1">
+              <span>${c} (${arr.length})</span>
+              <span>${arr.length ? avg + 'đ' : 'Chưa có'}</span>
+            </div>
+            <div class="h-2 rounded-full bg-slate-200 overflow-hidden">
+              <div class="h-full bg-indigo-600" style="width:${avg}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const byLesson = {};
+      records.forEach(r => {
+        if (!byLesson[r.lessonNum]) byLesson[r.lessonNum] = [];
+        byLesson[r.lessonNum].push(r.score);
+      });
+      const lKeys = Object.keys(byLesson).sort((a, b) => Number(a) - Number(b));
+      document.getElementById('lessonBars').innerHTML = lKeys.length === 0
+        ? '<p class="text-xs text-slate-500">Chưa có dữ liệu học tập thực tế.</p>'
+        : lKeys.map(k => {
+            const arr = byLesson[k];
+            const avg = Math.round(arr.reduce((a, b) => a + b, 0) / arr.length);
+            return `
+              <div class="rounded-xl border border-slate-200 p-3 bg-slate-50">
+                <div class="flex justify-between text-xs font-bold text-slate-700 mb-1">
+                  <span>Bài ${k} (${arr.length} lượt)</span>
+                  <span>TB: ${avg}đ</span>
+                </div>
+                <div class="h-2 rounded-full bg-slate-200 overflow-hidden">
+                  <div class="h-full bg-emerald-600" style="width:${avg}%"></div>
+                </div>
+              </div>
+            `;
+          }).join('');
+
+      const tbody = document.getElementById('recordsTableBody');
+      tbody.innerHTML = filtered.length === 0
+        ? '<tr><td colspan="6" class="px-4 py-6 text-center text-slate-400">Chưa có dữ liệu học tập thực tế phù hợp.</td></tr>'
+        : filtered.map(r => `
+            <tr>
+              <td class="px-4 py-2.5 font-semibold text-slate-900">${r.studentName}</td>
+              <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 font-bold text-xs">${r.className}</span></td>
+              <td class="px-4 py-2.5">Bài ${r.lessonNum}</td>
+              <td class="px-4 py-2.5">${r.progress}%</td>
+              <td class="px-4 py-2.5 font-bold text-emerald-700">${r.score}</td>
+              <td class="px-4 py-2.5 text-slate-500">${r.updatedAt}</td>
+            </tr>
+          `).join('');
+    }
+
+    function syncGate() {
+      const authed = isTeacherAuthenticated();
+      document.getElementById('gatekeeperView').classList.toggle('hidden', authed);
+      document.getElementById('dashboardView').classList.toggle('hidden', !authed);
+      document.getElementById('logoutGvBtn').classList.toggle('hidden', !authed);
+      if (authed) renderDashboard();
+    }
+
+    document.getElementById('logoutGvBtn').addEventListener('click', () => {
+      localStorage.removeItem(KEYS.session);
+      window.location.href = 'index.html';
+    });
+
+    document.getElementById('exportCsvBtn').addEventListener('click', () => {
+      const rows = [['Ho va ten', 'Lop', 'Bai', 'Tien do (%)', 'Diem', 'Ngay cap nhat']];
+      latestFiltered.forEach(r => rows.push([r.studentName, r.className, `Bai ${r.lessonNum}`, r.progress, r.score, r.updatedAt || '']));
+      const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'thong_ke_tin12.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    window.addEventListener('storage', (e) => {
+      if (e.key === KEYS.session) syncGate();
+      if ((e.key === KEYS.records || e.key === KEYS.cloudEndpoint) && isTeacherAuthenticated()) renderDashboard();
+    });
+
+    (function bindCloudControls() {
+      const input = document.getElementById('cloudEndpointInput');
+      const saveBtn = document.getElementById('saveCloudEndpointBtn');
+      const syncBtn = document.getElementById('syncCloudNowBtn');
+      if (input) input.value = getCloudEndpoint();
+      if (saveBtn && input) {
+        saveBtn.addEventListener('click', () => {
+          setCloudEndpoint(input.value);
+          renderDashboard();
+        });
+      }
+      if (syncBtn) syncBtn.addEventListener('click', () => renderDashboard());
+    })();
+
+    ['classFilter', 'lessonFilter', 'nameFilter'].forEach(id => document.getElementById(id).addEventListener('input', renderDashboard));
+    syncGate();
+  </script>
+</body>
+</html>
