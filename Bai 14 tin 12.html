@@ -907,7 +907,6 @@ p  { /* cỡ chữ mặc định, không thụt lề */ }</pre>
     left:   { x: -18, y: 75,  faceKey: 'pink' }
   };
 
-  // Thông điệp 12 từ: "CSS giúp định dạng văn bản trang web đẹp mắt chuyên nghiệp"
   const rubikQuestions = [
     { word: "CSS", q: "Thuộc tính CSS nào dùng để thiết lập phông chữ cho văn bản?", options: [{ text: "A. text-font", code: 21 }, { text: "B. font-family", code: 14 }, { text: "C. font-style", code: 25 }, { text: "D. color", code: 16 }], correct: 1 },
     { word: "giúp", q: "Để làm chữ in đậm bằng CSS, ta sử dụng khai báo nào?", options: [{ text: "A. font-style: bold;", code: 31 }, { text: "B. text-weight: bold;", code: 43 }, { text: "C. font-weight: bold;", code: 59 }, { text: "D. font-size: bold;", code: 27 }], correct: 2 },
@@ -923,7 +922,6 @@ p  { /* cỡ chữ mặc định, không thụt lề */ }</pre>
     { word: "nghiệp", q: "Để làm chữ in nghiêng trong CSS, ta sử dụng khai báo nào?", options: [{ text: "A. font-style: italic;", code: 22 }, { text: "B. font-weight: italic;", code: 29 }, { text: "C. text-align: italic;", code: 46 }, { text: "D. text-decoration: italic;", code: 13 }], correct: 0 }
   ];
 
-  // 4 bài tập thực hành CSS trực tiếp
   const labExercises = [
     {
       id: 1,
@@ -1587,6 +1585,131 @@ p  { /* cỡ chữ mặc định, không thụt lề */ }</pre>
   renderFlatCodeMatrix();
   initRubikDragControls();
   selectExercise(0);
+
+  // Tự động đồng bộ tiến độ, điểm và nhật ký hoạt động chi tiết qua tin12-sync.js
+  (function installAutoTin12Sync() {
+    let labUsed = false;
+    let labRunCount = 0;
+    let activeSeconds = 0;
+    const events = [];
+    const labResults = {};
+    const rubikHistory = [];
+
+    function pushEvent(type, detail) {
+      events.push({
+        t: new Date().toLocaleTimeString('vi-VN', { hour12: false }),
+        type,
+        detail: detail || ''
+      });
+      if (events.length > 60) events.shift();
+    }
+
+    function computePayload() {
+      const completedTabs = Array.from(state.completedTabs);
+      const progress = Math.round((completedTabs.length / 4) * 100);
+      const exerciseCount = state.lab.passed.size;
+      const quizDone =
+        completedTabs.includes(3) ||
+        completedTabs.includes(4) ||
+        state.rubik.collectedIndices.length > 0;
+      const score = Math.min(
+        100,
+        Math.round(
+          completedTabs.length * 15 +
+          Math.min(25, state.rubik.xp * 0.15) +
+          exerciseCount * 7.5 +
+          (state.rubik.messageSolved ? 10 : 0)
+        )
+      );
+
+      return {
+        lessonNum: 14,
+        progress,
+        score,
+        details: {
+          completedTabs,
+          unlockedTab: state.unlockedTab,
+          rubikXp: state.rubik.xp,
+          rubikStreak: state.rubik.streak,
+          rubikMoves: state.rubik.moves,
+          rubikCollected: Array.from(state.rubik.collectedIndices),
+          rubikHistory: rubikHistory.slice(-20),
+          messageSolved: Boolean(state.rubik.messageSolved),
+          exerciseCount,
+          passedExercises: Array.from(state.lab.passed),
+          labUsed,
+          labRunCount,
+          labResults,
+          quizDone,
+          activeSeconds,
+          events: events.slice(-30)
+        }
+      };
+    }
+
+    function pushNow() {
+      if (window.Tin12Sync && typeof window.Tin12Sync.syncLesson === 'function') {
+        window.Tin12Sync.syncLesson(computePayload());
+      }
+    }
+
+    const origUpdateProgressUI = updateProgressUI;
+    updateProgressUI = function () {
+      origUpdateProgressUI();
+      pushEvent('progress', `Mở tab ${state.unlockedTab}, xong ${Array.from(state.completedTabs).join(',')}`);
+      pushNow();
+    };
+
+    const origRunAndCheckLab = runAndCheckLab;
+    runAndCheckLab = function () {
+      labUsed = true;
+      labRunCount += 1;
+      origRunAndCheckLab();
+      const exIdx = state.lab.currentIdx;
+      labResults[exIdx] = {
+        passed: state.lab.passed.has(exIdx),
+        runs: ((labResults[exIdx] && labResults[exIdx].runs) || 0) + 1
+      };
+      pushEvent('lab', `Bài Lab #${exIdx + 1}: ${labResults[exIdx].passed ? 'ĐẠT' : 'Chưa đạt'}`);
+      pushNow();
+    };
+
+    const origHandleRubikCodeClick = handleRubikCodeClick;
+    handleRubikCodeClick = function (code) {
+      const beforeCount = state.rubik.collectedIndices.length;
+      origHandleRubikCodeClick(code);
+      if (state.rubik.collectedIndices.length > beforeCount) {
+        const lastIdx = state.rubik.collectedIndices[state.rubik.collectedIndices.length - 1];
+        rubikHistory.push({ qIdx: lastIdx, code, word: rubikQuestions[lastIdx].word });
+        pushEvent('rubik', `Giải mã ô ${code} -> "${rubikQuestions[lastIdx].word}"`);
+        pushNow();
+      }
+    };
+
+    const origCheckSecretMessage = checkSecretMessage;
+    checkSecretMessage = function () {
+      origCheckSecretMessage();
+      if (state.rubik.messageSolved) {
+        pushEvent('message', 'Hoàn thành thông điệp bí mật 12 từ');
+        pushNow();
+      }
+    };
+
+    setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        activeSeconds += 15;
+        if (activeSeconds % 60 === 0) pushNow();
+      }
+    }, 15000);
+
+    const script = document.createElement('script');
+    script.src = 'tin12-sync.js';
+    script.onload = () => {
+      pushEvent('session', 'Vào Bài 14');
+      pushNow();
+    };
+    document.body.appendChild(script);
+  })();
 </script>
 </body>
 </html>
