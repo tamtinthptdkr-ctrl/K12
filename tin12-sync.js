@@ -61,6 +61,9 @@
     }
     if (details.labUsed) parts.push('Lab');
     if (details.quizDone) parts.push('Quiz');
+    if (typeof details.activeSeconds === 'number') {
+      parts.push(`${Math.round(details.activeSeconds / 60)}p`);
+    }
     return parts.join(' • ');
   }
 
@@ -72,7 +75,7 @@
     const progress = Math.max(0, Math.min(100, Number((payload && payload.progress) || 0)));
     const score = Math.max(0, Math.min(100, Number((payload && payload.score) || 0)));
     const details = payload && payload.details && typeof payload.details === 'object' ? payload.details : {};
-    const updatedAt = new Date().toISOString().slice(0, 10);
+    const updatedAt = new Date().toISOString();
 
     const entry = {
       studentName: String(session.name).trim(),
