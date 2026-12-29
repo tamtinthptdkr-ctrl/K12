@@ -32,6 +32,7 @@
           <h1 class="text-sm sm:text-base font-extrabold text-slate-900 truncate">Bảng thống kê học tập lớp 12A1–12A8</h1>
         </div>
       </div>
+
       <div class="flex items-center gap-2 shrink-0">
         <a href="index.html" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-bold transition">
           Trang chủ
@@ -77,6 +78,9 @@
           </button>
           <button id="syncCloudNowBtn" type="button" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
             Đồng bộ ngay
+          </button>
+          <button id="toggleLiveBtn" type="button" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
+            Live: BẬT (10s)
           </button>
         </div>
       </div>
@@ -177,11 +181,19 @@
       cloudEndpoint: 'tin12_cloud_endpoint_v1'
     };
 
-    function loadJSON(k, fb) {
+    const DEFAULT_CLOUD_ENDPOINT =
+      'https://script.google.com/macros/s/AKfycbwY9QuxSLBaNlkOOx34ZPLFPLxPNFmeY22xFsXuEtOPBdO-8TxlGVs46LI-udbgWgUn/exec';
+
+    let liveTimerId = null;
+    let liveEnabled = true;
+    let isFetchingRecords = false;
+
+    function loadJSON(k, fallback) {
       try {
-        return JSON.parse(localStorage.getItem(k) || 'null') ?? fb;
+        const raw = localStorage.getItem(k);
+        return raw ? JSON.parse(raw) : fallback;
       } catch {
-        return fb;
+        return fallback;
       }
     }
 
@@ -192,7 +204,8 @@
     }
 
     function getCloudEndpoint() {
-      return (localStorage.getItem(KEYS.cloudEndpoint) || '').trim();
+      const saved = (localStorage.getItem(KEYS.cloudEndpoint) || '').trim();
+      return saved || DEFAULT_CLOUD_ENDPOINT;
     }
 
     function setCloudEndpoint(url) {
@@ -215,7 +228,7 @@
     }
 
     function formatDetails(details) {
-      if (!details) return '—';
+      if (!details) return 'Xem tiến trình';
       if (typeof details === 'string') return details;
       const parts = [];
       if (Array.isArray(details.completedTabs)) parts.push(`Tab ${details.completedTabs.length}/4`);
@@ -223,7 +236,10 @@
       if (typeof details.exerciseCount === 'number') parts.push(`BT ${details.exerciseCount}`);
       if (details.labUsed) parts.push('Lab');
       if (details.quizDone) parts.push('Quiz');
-      return parts.length ? parts.join(' • ') : '—';
+      if (typeof details.activeSeconds === 'number' && details.activeSeconds > 0) {
+        parts.push(`${Math.round(details.activeSeconds / 60)}p`);
+      }
+      return parts.length ? parts.join(' • ') : 'Xem tiến trình';
     }
 
     function normalizeRecords(raw) {
@@ -259,19 +275,30 @@
         return localRecords;
       }
 
-      if (statusEl) statusEl.textContent = 'Đang đồng bộ từ Google Sheets...';
+      if (isFetchingRecords) return localRecords;
+      isFetchingRecords = true;
+
+      if (statusEl) statusEl.textContent = 'Đang đồng bộ thời gian thực từ Google Sheets...';
       try {
         const res = await fetch(`${endpoint}?action=list&_t=${Date.now()}`, { cache: 'no-store' });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
         const remoteRecords = normalizeRecords(data && (data.records || data));
-        const merged = normalizeRecords([...localRecords, ...remoteRecords]);
+        // Ưu tiên dữ liệu mới nhất từ Google Sheets, chỉ giữ bản ghi cục bộ chưa có trên cloud
+        const cloudKeys = new Set(remoteRecords.map(r => `${r.studentName}|${r.className}|${r.lessonNum}`));
+        const localOnly = localRecords.filter(r => !cloudKeys.has(`${r.studentName}|${r.className}|${r.lessonNum}`));
+        const merged = normalizeRecords([...remoteRecords, ...localOnly]);
         saveJSON(KEYS.records, merged);
-        if (statusEl) statusEl.textContent = `Đã đồng bộ ${remoteRecords.length} bản ghi từ Google Sheets`;
+        if (statusEl) {
+          const nowTime = new Date().toLocaleTimeString('vi-VN', { hour12: false });
+          statusEl.textContent = `Live: ${remoteRecords.length} bản ghi từ Google Sheets • Cập nhật ${nowTime}`;
+        }
         return merged;
       } catch {
-        if (statusEl) statusEl.textContent = 'Không kết nối được Web App — đang dùng bản lưu cục bộ';
+        if (statusEl) statusEl.textContent = 'Không kết nối được Web App — đang hiển thị dữ liệu thực tế cục bộ';
         return localRecords;
+      } finally {
+        isFetchingRecords = false;
       }
     }
 
@@ -421,6 +448,7 @@
       const input = document.getElementById('cloudEndpointInput');
       const saveBtn = document.getElementById('saveCloudEndpointBtn');
       const syncBtn = document.getElementById('syncCloudNowBtn');
+      const liveBtn = document.getElementById('toggleLiveBtn');
       if (input) input.value = getCloudEndpoint();
       if (saveBtn && input) {
         saveBtn.addEventListener('click', () => {
@@ -429,7 +457,23 @@
         });
       }
       if (syncBtn) syncBtn.addEventListener('click', () => renderDashboard());
+      if (liveBtn) {
+        liveBtn.addEventListener('click', () => {
+          liveEnabled = !liveEnabled;
+          liveBtn.textContent = liveEnabled ? 'Live: BẬT (10s)' : 'Live: TẮT';
+          liveBtn.className = liveEnabled
+            ? 'px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer'
+            : 'px-3.5 py-2 rounded-xl bg-slate-500 hover:bg-slate-600 text-white text-xs font-bold cursor-pointer';
+          if (liveEnabled && isTeacherAuthenticated()) renderDashboard();
+        });
+      }
     })();
+
+    setInterval(() => {
+      if (liveEnabled && document.visibilityState === 'visible' && isTeacherAuthenticated()) {
+        renderDashboard();
+      }
+    }, 10000);
 
     ['classFilter', 'lessonFilter', 'nameFilter'].forEach(id => document.getElementById(id).addEventListener('input', renderDashboard));
     syncGate();
