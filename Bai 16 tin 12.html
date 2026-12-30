@@ -441,6 +441,29 @@
     }
     .peer-chip button:hover { filter: brightness(1.08); }
 
+    .battle-format-row {
+      display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: center;
+      margin-top: 0.65rem; padding-top: 0.65rem; border-top: 1px dashed #cbd5e1;
+    }
+    .format-chip {
+      background: #fff; border: 1.5px solid #cbd5e1; color: #334155;
+      border-radius: 999px; padding: 0.25rem 0.72rem; font-size: 0.76rem; font-weight: 800;
+      cursor: pointer; font-family: inherit; transition: all 0.16s;
+    }
+    .format-chip.active { background: #0f172a; color: #fde047; border-color: #0f172a; }
+    .territory-bar {
+      display: none; flex-wrap: wrap; gap: 0.4rem; align-items: center;
+      background: #fff; border: 1.5px solid #cbd5e1; border-radius: 12px;
+      padding: 0.5rem 0.8rem; margin-bottom: 0.9rem; font-size: 0.78rem; font-weight: 800;
+    }
+    .territory-bar.show { display: flex; }
+    .face-claim-pill {
+      padding: 0.22rem 0.6rem; border-radius: 999px; border: 1px solid #cbd5e1;
+      background: #f8fafc; color: #334155;
+    }
+    .face-claim-pill.claim-a { background: #dbeafe; border-color: #2563eb; color: #1e3a8a; }
+    .face-claim-pill.claim-b { background: #ffe4e6; border-color: #e11d48; color: #9f1239; }
+
     .card.bonus-card {
       border: 2px solid #f59e0b;
       box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.15), var(--shadow);
@@ -868,6 +891,22 @@ div {
       <div style="margin-top:0.55rem; font-size:0.76rem; color:#64748b;" id="lobby-status-text">
         💡 Mẹo: Chọn 1 bạn ở trên để thách đấu trực tuyến 2 máy khác nhau (hoặc mở 2 cửa sổ để thử).
       </div>
+      <div class="battle-format-row">
+        <span style="font-size:0.76rem; font-weight:800; color:#334155;">🎮 Thể thức:</span>
+        <button class="format-chip active" id="fmt-turn" onclick="setBattleFormat('turn')">⇄ Luân phiên &amp; Cướp điểm</button>
+        <button class="format-chip" id="fmt-race" onclick="setBattleFormat('race')">⚡ Đấu Tốc Độ (Ai nhanh ăn trọn)</button>
+        <button class="format-chip" id="fmt-capture" onclick="setBattleFormat('capture')">🛡️ Chiếm Mặt Rubik (6 lãnh thổ)</button>
+      </div>
+    </div>
+
+    <div class="territory-bar" id="territory-bar">
+      <span>🗺️ Lãnh thổ 6 mặt:</span>
+      <span class="face-claim-pill" id="claim-blue">Xanh dương: Trống</span>
+      <span class="face-claim-pill" id="claim-pink">Hồng: Trống</span>
+      <span class="face-claim-pill" id="claim-yellow">Vàng: Trống</span>
+      <span class="face-claim-pill" id="claim-white">Trắng: Trống</span>
+      <span class="face-claim-pill" id="claim-green">Xanh lá: Trống</span>
+      <span class="face-claim-pill" id="claim-orange">Cam: Trống</span>
     </div>
 
     <div class="vs-scoreboard" id="vs-scoreboard">
@@ -1080,6 +1119,8 @@ div {
         A: { name: 'Đội Xanh (A)', score: 0, streak: 0 },
         B: { name: 'Đội Đỏ (B)', score: 0, streak: 0 }
       },
+      battleFormat: 'turn', // 'turn' | 'race' | 'capture'
+      claimedFaces: {}, // { blue: 'A', yellow: 'B' }
       online: {
         myId: 'hs_' + Math.random().toString(36).slice(2, 8),
         myName: 'Học sinh ' + Math.floor(10 + Math.random() * 89),
@@ -1523,12 +1564,53 @@ div {
   }
 
   function switchTeamTurn(showMsg = false) {
+    if (state.rubik.battleFormat === 'race') return;
     state.rubik.activeTeam = state.rubik.activeTeam === 'A' ? 'B' : 'A';
     updateRubikStatsUI();
     if (state.rubik.mode === 'vs') pushOnlineMatchState();
     if (showMsg && state.rubik.mode === 'vs') {
       showToast(`⇄ Đến lượt của ${state.rubik.teams[state.rubik.activeTeam].name}!`);
     }
+  }
+
+  function setBattleFormat(fmt) {
+    state.rubik.battleFormat = fmt;
+    ['turn', 'race', 'capture'].forEach(k => {
+      const el = document.getElementById('fmt-' + k);
+      if (el) el.classList.toggle('active', k === fmt);
+    });
+    const tBar = document.getElementById('territory-bar');
+    if (tBar) tBar.classList.toggle('show', state.rubik.mode === 'vs' && fmt === 'capture');
+    renderTerritoryBar();
+    if (state.rubik.mode === 'vs') pushOnlineMatchState();
+    const labels = {
+      turn: '⇄ Luân phiên & Cướp điểm',
+      race: '⚡ Đấu Tốc Độ: Cả 2 máy đều được bấm, ai nhanh & đúng ăn trọn XP!',
+      capture: '🛡️ Chiếm Mặt Rubik: Giải mã ô trên mặt nào sẽ chiếm lãnh thổ mặt đó!'
+    };
+    showToast(labels[fmt] || 'Đã đổi thể thức.');
+  }
+
+  function renderTerritoryBar() {
+    const faceNames = {
+      blue: 'Xanh dương', pink: 'Hồng', yellow: 'Vàng',
+      white: 'Trắng', green: 'Xanh lá', orange: 'Cam'
+    };
+    Object.keys(faceNames).forEach(fk => {
+      const pill = document.getElementById('claim-' + fk);
+      if (!pill) return;
+      const owner = state.rubik.claimedFaces[fk];
+      pill.classList.remove('claim-a', 'claim-b');
+      if (owner === 'A') {
+        pill.classList.add('claim-a');
+        pill.textContent = `${faceNames[fk]}: ${state.rubik.teams.A.name}`;
+      } else if (owner === 'B') {
+        pill.classList.add('claim-b');
+        pill.textContent = `${faceNames[fk]}: ${state.rubik.teams.B.name}`;
+      } else {
+        pill.textContent = `${faceNames[fk]}: Trống`;
+      }
+    });
   }
 
   // ==================== ĐỒNG BỘ THI ĐẤU ONLINE (2 MÁY KHÁC NHAU) ====================
@@ -1660,6 +1742,14 @@ div {
       if (d.scoreA !== undefined) state.rubik.teams.A.score = d.scoreA;
       if (d.scoreB !== undefined) state.rubik.teams.B.score = d.scoreB;
       if (d.activeTeam) state.rubik.activeTeam = d.activeTeam;
+      if (d.battleFormat && d.battleFormat !== state.rubik.battleFormat) {
+        state.rubik.battleFormat = d.battleFormat;
+        setBattleFormat(d.battleFormat);
+      }
+      if (d.claimedFaces) {
+        state.rubik.claimedFaces = d.claimedFaces;
+        renderTerritoryBar();
+      }
       if (typeof d.currentQIndex === 'number' && d.currentQIndex !== state.rubik.currentQIndex) {
         state.rubik.currentQIndex = d.currentQIndex;
         renderRubikQuestion();
@@ -1679,6 +1769,8 @@ div {
         scoreA: state.rubik.teams.A.score,
         scoreB: state.rubik.teams.B.score,
         activeTeam: state.rubik.activeTeam,
+        battleFormat: state.rubik.battleFormat,
+        claimedFaces: state.rubik.claimedFaces,
         currentQIndex: state.rubik.currentQIndex,
         updatedAt: Date.now()
       }, { merge: true });
@@ -1921,7 +2013,17 @@ div {
         state.rubik.collectedIndices.push(qIdx);
         state.rubik.xp += 15;
         if (state.rubik.mode === 'vs') {
-          state.rubik.teams[state.rubik.activeTeam].score += 15;
+          const scorer = state.rubik.online.roomId ? state.rubik.online.myRole : state.rubik.activeTeam;
+          const bonusRace = state.rubik.battleFormat === 'race' ? 10 : 0;
+          state.rubik.teams[scorer].score += 15 + bonusRace;
+          if (state.rubik.battleFormat === 'capture') {
+            const side = findSideOfCode(code);
+            const faceKey = side ? (sideToViewAngle[side] && sideToViewAngle[side].faceKey) : null;
+            if (faceKey) {
+              state.rubik.claimedFaces[faceKey] = scorer;
+              renderTerritoryBar();
+            }
+          }
           pushOnlineMatchState();
         }
         updateRubikStatsUI();
@@ -1930,7 +2032,7 @@ div {
       document.getElementById('rubik-instruction').innerHTML = `🎉 Giải mã thành công! Từ khóa: <strong>"${rubikQuestions[qIdx].word}"</strong> (+15 XP).`;
       updateCollectedUI(); buildRealistic3DRubik(); renderFlatCodeMatrix(); renderWordBank(); updatePowerupUI();
       if (state.rubik.collectedIndices.length < 12) {
-        if (state.rubik.mode === 'vs') switchTeamTurn(true);
+        if (state.rubik.mode === 'vs' && state.rubik.battleFormat !== 'race') switchTeamTurn(true);
         document.getElementById('btn-next-question').style.display = 'inline-flex';
       } else {
         document.getElementById('btn-next-question').style.display = 'none'; launchConfetti(90);
@@ -2017,6 +2119,8 @@ div {
     state.rubik.xp = 0; state.rubik.streak = 0; state.rubik.moves = 0; state.rubik.swapIndex = null;
     state.rubik.pw5050 = 2; state.rubik.pwEye = 2;
     state.rubik.activeTeam = 'A';
+    state.rubik.claimedFaces = {};
+    renderTerritoryBar();
     state.rubik.teams.A.score = 0; state.rubik.teams.A.streak = 0;
     state.rubik.teams.B.score = 0; state.rubik.teams.B.streak = 0;
     updateRubikStatsUI(); initCubiesData(); updateCollectedUI(); renderRubikQuestion(); buildRealistic3DRubik(); renderFlatCodeMatrix(); renderWordBank(); renderSentence();
