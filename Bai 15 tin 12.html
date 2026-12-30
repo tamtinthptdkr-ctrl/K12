@@ -380,9 +380,21 @@
 
     .cubie-3d { position: absolute; width: 52px; height: 52px; left: -26px; top: -26px; transform-style: preserve-3d; }
     .cubie-face {
-      position: absolute; width: 52px; height: 52px; background: #0f172a; border: 1px solid #020617;
-      border-radius: 8px; display: flex; align-items: center; justify-content: center;
+      position: absolute; width: 52px; height: 52px; background: #090d16; border: 1px solid #020617;
+      border-radius: 9px; display: flex; align-items: center; justify-content: center;
       backface-visibility: hidden; -webkit-backface-visibility: hidden;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+    }
+    .cubie-face.front  { transform: translateZ(26px); }
+    .cubie-face.back   { transform: rotateY(180deg) translateZ(26px); }
+    .cubie-face.right  { transform: rotateY(90deg) translateZ(26px); }
+    .cubie-face.left   { transform: rotateY(-90deg) translateZ(26px); }
+    .cubie-face.top    { transform: rotateX(90deg) translateZ(26px); }
+    .cubie-face.bottom { transform: rotateX(-90deg) translateZ(26px); }
+    .arena-layer-pivot {
+      position: absolute; width: 0; height: 0; transform-style: preserve-3d;
+      transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
     }
     .cubie-face.front  { transform: translateZ(26px); }
     .cubie-face.back   { transform: rotateY(180deg) translateZ(26px); }
@@ -854,12 +866,12 @@ p   { /* chữ đen mặc định */ }</pre>
           </div>
 
           <div class="face-btn-row" id="arena-face-buttons">
-            <button class="face-btn active" onclick="rotateArenaView(-64, -25, this)">Xanh dương</button>
-            <button class="face-btn" onclick="rotateArenaView(-22, 66, this)">Hồng</button>
-            <button class="face-btn" onclick="rotateArenaView(-22, -24, this)">Vàng</button>
-            <button class="face-btn" onclick="rotateArenaView(-22, -114, this)">Trắng</button>
-            <button class="face-btn" onclick="rotateArenaView(-22, 156, this)">Xanh lá</button>
-            <button class="face-btn" onclick="rotateArenaView(64, -25, this)">Cam</button>
+            <button class="face-btn active" data-face="blue" onclick="rotateArenaFace('blue', this)">Xanh dương</button>
+            <button class="face-btn" data-face="pink" onclick="rotateArenaFace('pink', this)">Hồng</button>
+            <button class="face-btn" data-face="yellow" onclick="rotateArenaFace('yellow', this)">Vàng</button>
+            <button class="face-btn" data-face="white" onclick="rotateArenaFace('white', this)">Trắng</button>
+            <button class="face-btn" data-face="green" onclick="rotateArenaFace('green', this)">Xanh lá</button>
+            <button class="face-btn" data-face="orange" onclick="rotateArenaFace('orange', this)">Cam</button>
           </div>
         </div>
 
@@ -1359,7 +1371,7 @@ p   { /* chữ đen mặc định */ }</pre>
     scrambleSeq: [],
     history: [],
     rotX: -28, rotY: -36,
-    running: false, solved: false,
+    running: false, solved: false, animating: false,
     moves: 0, startTime: 0, elapsed: 0, timerId: null,
     oppName: null, oppMoves: 0, oppElapsed: 0, oppSolved: false,
     channel: null,
@@ -1501,10 +1513,69 @@ p   { /* chữ đen mặc định */ }</pre>
     arena.cubies.forEach(c => {
       if (c[axis] !== layerVal) return;
       const { x, y, z, stickers } = c, ns = {};
-      if (axis === 'y') { c.x = dir * z; c.z = -dir * x; if (stickers.top) ns.top = stickers.top; if (stickers.bottom) ns.bottom = stickers.bottom; if (dir === 1) { if (stickers.front) ns.right = stickers.front; if (stickers.right) ns.back = stickers.right; if (stickers.back) ns.left = stickers.back; if (stickers.left) ns.front = stickers.left; } else { if (stickers.front) ns.left = stickers.front; if (stickers.left) ns.back = stickers.left; if (stickers.back) ns.right = stickers.back; if (stickers.right) ns.front = stickers.right; } }
-      else if (axis === 'x') { c.y = -dir * z; c.z = dir * y; if (stickers.left) ns.left = stickers.left; if (stickers.right) ns.right = stickers.right; if (dir === 1) { if (stickers.front) ns.top = stickers.front; if (stickers.top) ns.back = stickers.top; if (stickers.back) ns.bottom = stickers.back; if (stickers.bottom) ns.front = stickers.front; } else { if (stickers.front) ns.bottom = stickers.front; if (stickers.bottom) ns.back = stickers.back; if (stickers.back) ns.top = stickers.back; if (stickers.top) ns.front = stickers.top; } }
-      else { c.x = -dir * y; c.y = dir * x; if (stickers.front) ns.front = stickers.front; if (stickers.back) ns.back = stickers.back; if (dir === 1) { if (stickers.top) ns.right = stickers.top; if (stickers.right) ns.bottom = stickers.right; if (stickers.bottom) ns.left = stickers.bottom; if (stickers.left) ns.top = stickers.left; } else { if (stickers.top) ns.left = stickers.top; if (stickers.left) ns.bottom = stickers.left; if (stickers.bottom) ns.right = stickers.bottom; if (stickers.right) ns.top = stickers.top; } }
+      if (axis === 'y') {
+        c.x = dir * z; c.z = -dir * x;
+        if (stickers.top !== undefined) ns.top = stickers.top;
+        if (stickers.bottom !== undefined) ns.bottom = stickers.bottom;
+        if (dir === 1) {
+          if (stickers.front !== undefined) ns.right = stickers.front;
+          if (stickers.right !== undefined) ns.back = stickers.right;
+          if (stickers.back !== undefined) ns.left = stickers.back;
+          if (stickers.left !== undefined) ns.front = stickers.left;
+        } else {
+          if (stickers.front !== undefined) ns.left = stickers.front;
+          if (stickers.left !== undefined) ns.back = stickers.left;
+          if (stickers.back !== undefined) ns.right = stickers.back;
+          if (stickers.right !== undefined) ns.front = stickers.right;
+        }
+      } else if (axis === 'x') {
+        c.y = -dir * z; c.z = dir * y;
+        if (stickers.left !== undefined) ns.left = stickers.left;
+        if (stickers.right !== undefined) ns.right = stickers.right;
+        if (dir === 1) {
+          if (stickers.front !== undefined) ns.top = stickers.front;
+          if (stickers.top !== undefined) ns.back = stickers.top;
+          if (stickers.back !== undefined) ns.bottom = stickers.back;
+          if (stickers.bottom !== undefined) ns.front = stickers.bottom;
+        } else {
+          if (stickers.front !== undefined) ns.bottom = stickers.front;
+          if (stickers.bottom !== undefined) ns.back = stickers.bottom;
+          if (stickers.back !== undefined) ns.top = stickers.back;
+          if (stickers.top !== undefined) ns.front = stickers.top;
+        }
+      } else {
+        c.x = -dir * y; c.y = dir * x;
+        if (stickers.front !== undefined) ns.front = stickers.front;
+        if (stickers.back !== undefined) ns.back = stickers.back;
+        if (dir === 1) {
+          if (stickers.top !== undefined) ns.right = stickers.top;
+          if (stickers.right !== undefined) ns.bottom = stickers.right;
+          if (stickers.bottom !== undefined) ns.left = stickers.bottom;
+          if (stickers.left !== undefined) ns.top = stickers.left;
+        } else {
+          if (stickers.top !== undefined) ns.left = stickers.top;
+          if (stickers.left !== undefined) ns.bottom = stickers.left;
+          if (stickers.bottom !== undefined) ns.right = stickers.bottom;
+          if (stickers.right !== undefined) ns.top = stickers.right;
+        }
+      }
       c.stickers = ns;
+    });
+  }
+
+  function repairArenaStickersIfMissing() {
+    if (!Array.isArray(arena.cubies) || arena.cubies.length !== 26) {
+      initArenaSolvedCube();
+      return;
+    }
+    arena.cubies.forEach(c => {
+      if (!c.stickers) c.stickers = {};
+      if (c.y === -1 && !c.stickers.top) c.stickers.top = 'blue';
+      if (c.y === 1  && !c.stickers.bottom) c.stickers.bottom = 'orange';
+      if (c.z === 1  && !c.stickers.front) c.stickers.front = 'yellow';
+      if (c.z === -1 && !c.stickers.back) c.stickers.back = 'green';
+      if (c.x === 1  && !c.stickers.right) c.stickers.right = 'white';
+      if (c.x === -1 && !c.stickers.left) c.stickers.left = 'pink';
     });
   }
 
@@ -1519,14 +1590,15 @@ p   { /* chữ đen mặc định */ }</pre>
   function renderArenaCube() {
     const el = document.getElementById('arena-cube-3d');
     if (!el) return;
+    repairArenaStickersIfMissing();
     let html = '';
-    arena.cubies.forEach(c => {
+    arena.cubies.forEach((c, idx) => {
       let faces = '';
       ['front', 'back', 'right', 'left', 'top', 'bottom'].forEach(s => {
         const col = c.stickers[s];
         faces += `<div class="cubie-face ${s}">${col ? `<div class="sticker-tile color-only st-${col}"></div>` : ''}</div>`;
       });
-      html += `<div class="cubie-3d" style="transform: translate3d(${c.x * 52}px, ${c.y * 52}px, ${c.z * 52}px);">${faces}</div>`;
+      html += `<div class="cubie-3d" data-arena-idx="${idx}" style="transform: translate3d(${c.x * 54}px, ${c.y * 54}px, ${c.z * 54}px);">${faces}</div>`;
     });
     el.innerHTML = html;
     el.style.transform = `rotateX(${arena.rotX}deg) rotateY(${arena.rotY}deg)`;
@@ -1537,6 +1609,31 @@ p   { /* chữ đen mặc định */ }</pre>
     document.querySelectorAll('#arena-face-buttons .face-btn').forEach(b => b.classList.remove('active'));
     if (btn) btn.classList.add('active');
     renderArenaCube();
+    el.style.transform = `rotateX(${arena.rotX}deg) rotateY(${arena.rotY}deg)`;
+  }
+
+  function applyArenaCubeRotation(smooth = false) {
+    const el = document.getElementById('arena-cube-3d');
+    if (!el) return;
+    el.classList.toggle('smooth-snap', smooth);
+    el.style.transform = `rotateX(${arena.rotX}deg) rotateY(${arena.rotY}deg)`;
+  }
+
+  function rotateArenaFace(faceKey, btn) {
+    const face = cubeFaces[faceKey];
+    if (!face) return;
+    arena.rotX = face.viewAngle.x;
+    arena.rotY = face.viewAngle.y;
+    document.querySelectorAll('#arena-face-buttons .face-btn').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    applyArenaCubeRotation(true);
+  }
+
+  function rotateArenaView(rx, ry, btn) {
+    arena.rotX = rx; arena.rotY = ry;
+    document.querySelectorAll('#arena-face-buttons .face-btn').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    applyArenaCubeRotation(true);
   }
 
   function updateArenaUI() {
@@ -1645,22 +1742,44 @@ p   { /* chữ đen mặc định */ }</pre>
   }
 
   function arenaMove(axis, layer, angle, label) {
-    if (arena.solved) return;
+    if (arena.solved || arena.animating) return;
     if (!arena.running) { arena.running = true; startArenaTimer(); }
-    applyArenaMoveLogic(axis, layer, angle);
-    arena.history.push({ axis, layer, angle, label });
-    arena.moves++;
-    renderArenaCube();
-    if (isArenaSolved()) {
-      arena.solved = true; arena.running = false; clearInterval(arena.timerId);
-      document.getElementById('arena-banner').classList.add('show');
-      document.getElementById('arena-status-badge').textContent = '🏆 Hoàn thành';
-      document.getElementById('arena-result-note').textContent = `🏆 Chúc mừng! Bạn đã giải xong Rubik trong ${arena.elapsed.toFixed(1)}s (${arena.moves} bước)!`;
-      state.rubik.xp += 40; updateRubikStatsUI();
-      playVictoryFanfare(); launchConfetti(140);
-    }
-    broadcastArena({ type: 'progress', moves: arena.moves, elapsed: arena.elapsed, solved: arena.solved });
-    updateArenaUI();
+    arena.animating = true;
+
+    const cubeEl = document.getElementById('arena-cube-3d');
+    const pivot = document.createElement('div');
+    pivot.className = 'arena-layer-pivot';
+    pivot.style.transition = 'transform 380ms cubic-bezier(0.22, 1, 0.36, 1)';
+    arena.cubies.forEach((c, idx) => {
+      if (c[axis] === layer) {
+        const node = cubeEl.querySelector(`[data-arena-idx="${idx}"]`);
+        if (node) pivot.appendChild(node);
+      }
+    });
+    cubeEl.appendChild(pivot);
+
+    const rotProp = axis === 'x' ? 'rotateX' : (axis === 'y' ? 'rotateY' : 'rotateZ');
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      pivot.style.transform = `${rotProp}(${angle}deg)`;
+    }));
+
+    setTimeout(() => {
+      applyArenaMoveLogic(axis, layer, angle);
+      arena.history.push({ axis, layer, angle, label });
+      arena.moves++;
+      arena.animating = false;
+      renderArenaCube();
+      if (isArenaSolved()) {
+        arena.solved = true; arena.running = false; clearInterval(arena.timerId);
+        document.getElementById('arena-banner').classList.add('show');
+        document.getElementById('arena-status-badge').textContent = '🏆 Hoàn thành';
+        document.getElementById('arena-result-note').textContent = `🏆 Chúc mừng! Bạn đã giải xong Rubik trong ${arena.elapsed.toFixed(1)}s (${arena.moves} bước)!`;
+        state.rubik.xp += 40; updateRubikStatsUI();
+        playVictoryFanfare(); launchConfetti(140);
+      }
+      broadcastArena({ type: 'progress', moves: arena.moves, elapsed: arena.elapsed, solved: arena.solved });
+      updateArenaUI();
+    }, 410);
   }
 
   function undoArenaMove() {
@@ -1697,9 +1816,40 @@ p   { /* chữ đen mặc định */ }</pre>
   function initArenaDrag() {
     const stage = document.getElementById('arena-stage');
     let down = false, sx = 0, sy = 0, srx = 0, sry = 0;
-    stage.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; down = true; sx = e.clientX; sy = e.clientY; srx = arena.rotX; sry = arena.rotY; });
-    window.addEventListener('pointermove', e => { if (!down) return; arena.rotY = sry + (e.clientX - sx) * 0.65; arena.rotX = Math.max(-85, Math.min(85, srx - (e.clientY - sy) * 0.65)); renderArenaCube(); });
+    stage.addEventListener('pointerdown', e => {
+      if (e.target.closest('button')) return;
+      down = true; sx = e.clientX; sy = e.clientY; srx = arena.rotX; sry = arena.rotY;
+      document.getElementById('arena-cube-3d').classList.remove('smooth-snap');
+    });
+    window.addEventListener('pointermove', e => {
+      if (!down) return;
+      const dx = e.clientX - sx, dy = e.clientY - sy;
+      arena.rotY = sry + dx * 0.65;
+      arena.rotX = Math.max(-85, Math.min(85, srx - dy * 0.65));
+      applyArenaCubeRotation(false);
+    });
     window.addEventListener('pointerup', () => { down = false; });
+
+    // Phím tắt xoay nhanh như speedcuber: U, D, L, R, F, B (giữ Shift để xoay ngược chiều ')
+    window.addEventListener('keydown', (e) => {
+      if (!document.getElementById('panel-3').classList.contains('active')) return;
+      if (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+      const rev = e.shiftKey ? -1 : 1;
+      const k = e.key.toLowerCase();
+      const map = {
+        u: ['y', -1, 90 * rev, rev > 0 ? 'U' : "U'"],
+        d: ['y', 1, -90 * rev, rev > 0 ? 'D' : "D'"],
+        l: ['x', -1, -90 * rev, rev > 0 ? 'L' : "L'"],
+        r: ['x', 1, 90 * rev, rev > 0 ? 'R' : "R'"],
+        f: ['z', 1, 90 * rev, rev > 0 ? 'F' : "F'"],
+        b: ['z', -1, -90 * rev, rev > 0 ? 'B' : "B'"]
+      };
+      if (map[k]) {
+        e.preventDefault();
+        const [ax, lay, ang, lbl] = map[k];
+        arenaMove(ax, lay, ang, lbl);
+      }
+    });
   }
 
   // CHẶNG 4: CSS LAB
